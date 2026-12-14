@@ -1,0 +1,318 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Expense Tracker | Dashboard</title>
+
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+</head>
+
+<body>
+<div class="app">
+
+    <!-- SIDEBAR -->
+    <aside class="sidebar">
+        <div class="brand">
+            <span class="brand-icon">💳</span>
+            <div>
+                <h2>Expense Tracker</h2>
+                <p>Plan • Track • Save</p>
+            </div>
+        </div>
+
+        <nav>
+            <a href="#dashboard" class="nav-link active">🏠 Dashboard</a>
+            <a href="#add-expense" class="nav-link">➕ Add Expense</a>
+            <a href="#expenses" class="nav-link">📋 Expenses</a>
+            <a href="#budget" class="nav-link">🎯 Budgets</a>
+            <a href="#goals" class="nav-link">🐷 Savings Goals</a>
+            <a href="#challenges" class="nav-link">🔥 No-Spend Challenge</a>
+            <a href="#reports" class="nav-link">📊 Reports</a>
+        </nav>
+
+        <div class="sidebar-note">
+            <h3>Small steps today,<br>big dreams tomorrow!</h3>
+            <span>🚀</span>
+        </div>
+    </aside>
+
+    <!-- MAIN CONTENT -->
+    <main class="main-content" id="dashboard">
+
+        <header class="topbar">
+            <div>
+                <h1>Welcome back! 👋</h1>
+                <p>Track your expenses, achieve your goals.</p>
+            </div>
+
+            <div class="top-actions">
+                <input type="month" id="selectedMonth">
+                <div class="avatar">C</div>
+            </div>
+        </header>
+
+        <!-- SUMMARY CARDS -->
+        <section class="summary-grid">
+            <div class="summary-card blue">
+                <div class="card-icon">💳</div>
+                <div>
+                    <p>Total Expenses</p>
+                    <h2 id="totalExpenses">₹0</h2>
+                    <small>This month</small>
+                </div>
+            </div>
+
+            <div class="summary-card green">
+                <div class="card-icon">💰</div>
+                <div>
+                    <p>Monthly Budget</p>
+                    <h2 id="monthlyBudget">₹0</h2>
+                    <small id="budgetUsage">0% used</small>
+                </div>
+            </div>
+
+            <div class="summary-card pink">
+                <div class="card-icon">🐷</div>
+                <div>
+                    <p>Remaining Budget</p>
+                    <h2 id="remainingBudget">₹0</h2>
+                    <small>Available this month</small>
+                </div>
+            </div>
+
+            <div class="summary-card purple">
+                <div class="card-icon">🎯</div>
+                <div>
+                    <p>Active Savings Goals</p>
+                    <h2 id="activeGoals">0</h2>
+                    <small>Keep saving!</small>
+                </div>
+            </div>
+
+            <div class="summary-card orange">
+                <div class="card-icon">🔥</div>
+                <div>
+                    <p>No-Spend Challenge</p>
+                    <h2 id="activeChallengeSummary">None</h2>
+                    <small id="challengeProgressSummary">Avoid non-essentials</small>
+                </div>
+            </div>
+        </section>
+
+        <!-- CHARTS -->
+        <section class="charts-grid" id="reports">
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>📈 Spending Overview</h2>
+                </div>
+                <canvas id="categoryChart"></canvas>
+            </div>
+
+            <div class="panel">
+                <div class="panel-header">
+                    <h2>🍩 Category Breakdown</h2>
+                </div>
+                <canvas id="expenseChart"></canvas>
+            </div>
+        </section>
+
+        <!-- ADD EXPENSE -->
+        <section class="panel form-panel" id="add-expense">
+            <div class="panel-header">
+                <h2>➕ Add New Expense</h2>
+            </div>
+
+            <form id="expenseForm">
+                <div class="form-grid">
+                    <div>
+                        <label>Date</label>
+                        <input type="date" id="expenseDate" required>
+                    </div>
+
+                    <div>
+                        <label>Category</label>
+                        <select id="expenseCategory" required>
+                            <option value="">Choose category</option>
+                            <option>Food & Dining</option>
+                            <option>Transport</option>
+                            <option>Shopping</option>
+                            <option>Entertainment</option>
+                            <option>Education</option>
+                            <option>Bills</option>
+                            <option>Healthcare</option>
+                            <option>Others</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label>Amount (₹)</label>
+                        <input type="number" id="expenseAmount"
+                               min="0.01" step="0.01" required>
+                    </div>
+
+                    <div>
+                        <label>Description</label>
+                        <input type="text" id="expenseDescription"
+                               placeholder="e.g. Lunch at cafe">
+                    </div>
+                </div>
+
+                <button type="submit" class="primary-btn">Save Expense</button>
+                <p id="expenseMessage"></p>
+            </form>
+        </section>
+
+        <!-- EXPENSE HISTORY -->
+        <section class="panel" id="expenses">
+            <div class="panel-header">
+                <h2>📋 Recent Transactions</h2>
+                <input type="text" id="searchExpenses"
+                       placeholder="Search expenses...">
+            </div>
+
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Date</th>
+                            <th>Category</th>
+                            <th>Description</th>
+                            <th>Amount</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="expenseTable">
+                        <tr><td colspan="5">Loading expenses...</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- BUDGET -->
+        <section class="panel" id="budget">
+            <div class="panel-header">
+                <h2>🎯 Monthly Budget</h2>
+            </div>
+
+            <form id="budgetForm" class="budget-form">
+                <label>Budget Amount (₹)</label>
+                <input type="number" id="budgetAmount"
+                       min="0" step="0.01" required>
+                <button class="primary-btn" type="submit">Save Budget</button>
+            </form>
+
+            <p id="budgetMessage"></p>
+        </section>
+
+        <!-- SAVINGS GOALS -->
+        <section class="panel" id="goals">
+            <div class="panel-header">
+                <h2>🐷 Savings Goals</h2>
+            </div>
+
+            <form id="goalForm">
+                <div class="form-grid">
+                    <div>
+                        <label>Goal Name</label>
+                        <input type="text" id="goalName"
+                               placeholder="Trip to Europe" required>
+                    </div>
+
+                    <div>
+                        <label>Target Amount (₹)</label>
+                        <input type="number" id="goalTarget"
+                               min="0.01" step="0.01" required>
+                    </div>
+
+                    <div>
+                        <label>Already Saved (₹)</label>
+                        <input type="number" id="goalSaved"
+                               min="0" step="0.01" value="0" required>
+                    </div>
+
+                    <div>
+                        <label>Deadline</label>
+                        <input type="date" id="goalDeadline" required>
+                    </div>
+                </div>
+
+                <button type="submit" class="primary-btn">Create Savings Goal</button>
+                <p id="goalMessage"></p>
+            </form>
+
+            <div id="goalsList" class="goals-grid"></div>
+        </section>
+
+        <!-- NO-SPEND CHALLENGE -->
+        <section class="panel" id="challenges">
+            <div class="panel-header">
+                <div>
+                    <h2>🔥 7-Day No-Spend Challenge</h2>
+                    <p class="section-desc">Avoid non-essential spending for 7 days to reset your habits and boost your savings!</p>
+                </div>
+            </div>
+
+            <form id="challengeForm" class="challenge-form-box">
+                <div class="form-grid">
+                    <div>
+                        <label>Challenge Name</label>
+                        <input type="text" id="challengeName" value="7-Day No-Spend Challenge" required>
+                    </div>
+
+                    <div>
+                        <label>Start Date</label>
+                        <input type="date" id="challengeStartDate" required>
+                    </div>
+
+                    <div>
+                        <label>Duration</label>
+                        <select id="challengeDuration">
+                            <option value="7" selected>7 Days (Standard)</option>
+                            <option value="14">14 Days (2 Weeks)</option>
+                            <option value="21">21 Days (3 Weeks)</option>
+                            <option value="30">30 Days (1 Month)</option>
+                        </select>
+                    </div>
+
+                    <div>
+                        <label>Target Savings (₹)</label>
+                        <input type="number" id="challengeTarget" min="0" step="50" value="2000" placeholder="e.g. 2000" required>
+                    </div>
+                </div>
+
+                <div class="form-grid-2">
+                    <div>
+                        <label>Non-Essential Categories</label>
+                        <input type="text" id="challengeCategories" value="Food & Dining, Shopping, Entertainment, Others" placeholder="e.g. Food & Dining, Shopping, Entertainment" required>
+                        <small class="hint-text">Spending in these categories will count as challenge violations.</small>
+                    </div>
+
+                    <div>
+                        <label>Motivation / Rules Note</label>
+                        <input type="text" id="challengeNotes" placeholder="e.g. Cook at home, no takeout or impulse shopping!">
+                    </div>
+                </div>
+
+                <div class="form-action-row">
+                    <button type="submit" class="primary-btn flame-btn">🚀 Start 7-Day Challenge</button>
+                    <span id="challengeMessage" class="status-msg"></span>
+                </div>
+            </form>
+
+            <div id="challengesList" class="challenges-container">
+                <p>Loading challenges...</p>
+            </div>
+        </section>
+
+        <footer>
+            <p>Personal Expense Tracker • Built with C++ & ❤️</p>
+        </footer>
+
+    </main>
+</div>
+
+<script src="/static/script.js"></script>
+</body>
+</html>

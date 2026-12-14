@@ -1,0 +1,506 @@
+
+#include <iostream>
+#include <fstream>
+#include <vector>
+#include <string>
+#include <sstream>
+#include <iomanip>
+#include <limits>
+#include <map>
+#include <algorithm>
+#include <cmath>
+#include <cctype>
+
+using namespace std;
+
+struct Expense {
+    int id;
+    string date;        // YYYY-MM-DD
+    string category;
+    string description;
+    double amount;
+};
+
+vector<Expense> expenses;
+map<string, double> budgets;
+
+const string EXPENSE_FILE = "expenses.txt";
+const string BUDGET_FILE = "budgets.txt";
+int nextId = 1;
+
+// ---------- Input helpers ----------
+
+string trim(const string& s) {
+    size_t start = s.find_first_not_of(" \t\r\n");
+    if (start == string::npos) return "";
+    size_t end = s.find_last_not_of(" \t\r\n");
+    return s.substr(start, end - start + 1);
+}
+
+string readLine(const string& prompt) {
+    string value;
+    cout << prompt;
+    getline(cin, value);
+    return trim(value);
+}
+
+int readInt(const string& prompt, int minValue, int maxValue) {
+    while (true) {
+        string input = readLine(prompt);
+        stringstream ss(input);
+        int value;
+        char extra;
+
+        if (ss >> value && !(ss >> extra) &&
+            value >= minValue && value <= maxValue) {
+            return value;
+        }
+        cout << "Invalid input. Enter a number from "
+             << minValue << " to " << maxValue << ".\n";
+    }
+}
+
+double readAmount(const string& prompt, bool allowZero = false) {
+    while (true) {
+        string input = readLine(prompt);
+        stringstream ss(input);
+        double amount;
+        char extra;
+
+        if (ss >> amount && !(ss >> extra) &&
+            isfinite(amount) &&
+            (allowZero ? amount >= 0 : amount > 0)) {
+            return amount;
+        }
+        cout << "Invalid amount. Enter a "
+             << (allowZero ? "non-negative" : "positive")
+             << " number.\n";
+    }
+}
+
+string cleanField(string value) {
+    replace(value.begin(), value.end(), '|', '/');
+    return trim(value);
+}
+
+// ---------- Date validation ----------
+
+bool isLeapYear(int year) {
+    return (year % 400 == 0) ||
+           (year % 4 == 0 && year % 100 != 0);
+}
+
+bool validDate(const string& date) {
+    if (date.size() != 10 || date[4] != '-' || date[7] != '-')
+        return false;
+
+    for (int i = 0; i < 10; ++i) {
+        if (i == 4 || i == 7) continue;
+        if (!isdigit(static_cast<unsigned char>(date[i])))
+            return false;
+    }
+
+    int year = stoi(date.substr(0, 4));
+    int month = stoi(date.substr(5, 2));
+    int day = stoi(date.substr(8, 2));
+
+    if (year < 1900 || month < 1 || month > 12)
+        return false;
+
+    int daysInMonth[] = {31, 28, 31, 30, 31, 30,
+                         31, 31, 30, 31, 30, 31};
+
+    if (month == 2 && isLeapYear(year))
+        daysInMonth[1] = 29;
+
+    return day >= 1 && day <= daysInMonth[month - 1];
+}
+
+string readDate(const string& prompt) {
+    while (true) {
+        string date = readLine(prompt);
+        if (validDate(date)) return date;
+        cout << "Invalid date. Use YYYY-MM-DD, for example 2026-10-12.\n";
+    }
+}
+
+bool validMonth(const string& month) {
+    if (month.size() != 7 || month[4] != '-') return false;
+
+    for (int i = 0; i < 7; ++i) {
+        if (i == 4) continue;
+        if (!isdigit(static_cast<unsigned char>(month[i])))
+            return false;
+    }
+
+    int year = stoi(month.substr(0, 4));
+    int mon = stoi(month.substr(5, 2));
+    return year >= 1900 && mon >= 1 && mon <= 12;
+}
+
+string readMonth(const string& prompt) {
+    while (true) {
+        string month = readLine(prompt);
+        if (validMonth(month)) return month;
+        cout << "Invalid month. Use YYYY-MM, for example 2026-10.\n";
+    }
+}
+
+string getMonth(const string& date) {
+    return date.substr(0, 7);
+}
+
+// ---------- File storage ----------
+
+void saveExpenses() {
+    ofstream file(EXPENSE_FILE);
+    if (!file) {
+        cout << "Error: Could not save expenses.\n";
+        return;
+    }
+
+    file << fixed << setprecision(2);
+    for (const auto& e : expenses) {
+        file << e.id << '|'
+             << e.date << '|'
+             << e.category << '|'
+             << e.description << '|'
+             << e.amount << '\n';
+    }
+}
+
+void loadExpenses() {
+    ifstream file(EXPENSE_FILE);
+    if (!file) return;
+
+    string line;
+    while (getline(file, line)) {
+        stringstream ss(line);
+        string idText, date, category, description, amountText;
+
+        if (!getline(ss, idText, '|') ||
+            !getline(ss, date, '|') ||
+            !getline(ss, category, '|') ||
+            !getline(ss, description, '|') ||
+            !getline(ss, amountText)) {
+            continue;
+        }
+
+        try {
+            int id = stoi(idText);
+            double amount = stod(amountText);
+
+            if (id > 0 && validDate(date) &&
+                !category.empty() && isfinite(amount) && amount > 0) {
+                expenses.push_back(
+                    {id, date, category, description, amount}
+                );
+                nextId = max(nextId, id + 1);
+            }
+        } catch (...) {
+            // Ignore malformed records.
+        }
+    }
+}
+
+void saveBudgets() {
+    ofstream file(BUDGET_FILE);
+    if (!file) {
+        cout << "Error: Could not save budgets.\n";
+        return;
+    }
+
+    file << fixed << setprecision(2);
+    for (const auto& item : budgets) {
+        file << item.first << '|' << item.second << '\n';
+    }
+}
+
+void loadBudgets() {
+    ifstream file(BUDGET_FILE);
+    if (!file) return;
+
+    string line;
+    while (getline(file, line)) {
+        size_t pos = line.find('|');
+        if (pos == string::npos) continue;
+
+        string month = line.substr(0, pos);
+        string amountText = line.substr(pos + 1);
+
+        try {
+            double amount = stod(amountText);
+            if (validMonth(month) && isfinite(amount) && amount >= 0)
+                budgets[month] = amount;
+        } catch (...) {
+            // Ignore malformed records.
+        }
+    }
+}
+
+// ---------- Expense calculations and display ----------
+
+double totalForMonth(const string& month) {
+    double total = 0;
+    for (const auto& e : expenses) {
+        if (getMonth(e.date) == month)
+            total += e.amount;
+    }
+    return total;
+}
+
+void printExpenseTable(const vector<Expense>& list) {
+    if (list.empty()) {
+        cout << "\nNo expenses found.\n";
+        return;
+    }
+
+    cout << '\n'
+         << left << setw(5) << "ID"
+         << setw(13) << "Date"
+         << setw(16) << "Category"
+         << right << setw(12) << "Amount"
+         << "   Description\n";
+
+    cout << string(78, '-') << '\n';
+    double total = 0;
+
+    for (const auto& e : list) {
+        cout << left << setw(5) << e.id
+             << setw(13) << e.date
+             << setw(16) << e.category
+             << right << setw(12) << fixed << setprecision(2)
+             << e.amount << "   " << e.description << '\n';
+        total += e.amount;
+    }
+
+    cout << string(78, '-') << '\n';
+    cout << "Total: Rs. " << fixed << setprecision(2)
+         << total << "\n";
+}
+
+// ---------- Menu operations ----------
+
+void addExpense() {
+    cout << "\n========== ADD EXPENSE ==========\n";
+
+    string date = readDate("Date (YYYY-MM-DD): ");
+    string category = cleanField(readLine("Category: "));
+    while (category.empty()) {
+        cout << "Category cannot be empty.\n";
+        category = cleanField(readLine("Category: "));
+    }
+
+    double amount = readAmount("Amount (Rs.): ");
+    string description = cleanField(readLine("Description: "));
+
+    expenses.push_back(
+        {nextId++, date, category, description, amount}
+    );
+    saveExpenses();
+
+    cout << "Expense added successfully!\n";
+}
+
+void viewExpenses() {
+    cout << "\n========== ALL EXPENSES ==========\n";
+    printExpenseTable(expenses);
+}
+
+void searchExpense() {
+    cout << "\n========== SEARCH EXPENSES ==========\n";
+    cout << "1. Search by date\n";
+    cout << "2. Search by category\n";
+
+    int choice = readInt("Choose: ", 1, 2);
+    string key;
+
+    if (choice == 1)
+        key = readDate("Enter date (YYYY-MM-DD): ");
+    else
+        key = cleanField(readLine("Enter category: "));
+
+    vector<Expense> results;
+
+    for (const auto& e : expenses) {
+        if ((choice == 1 && e.date == key) ||
+            (choice == 2 &&
+             e.category.find(key) != string::npos)) {
+            results.push_back(e);
+        }
+    }
+
+    printExpenseTable(results);
+}
+
+void editExpense() {
+    cout << "\n========== EDIT EXPENSE ==========\n";
+    int id = readInt("Enter expense ID: ", 1,
+                     numeric_limits<int>::max());
+
+    auto it = find_if(expenses.begin(), expenses.end(),
+        [id](const Expense& e) { return e.id == id; });
+
+    if (it == expenses.end()) {
+        cout << "Expense ID not found.\n";
+        return;
+    }
+
+    cout << "Current expense:\n";
+    printExpenseTable(vector<Expense>{*it});
+
+    cout << "Enter new details:\n";
+    it->date = readDate("New date (YYYY-MM-DD): ");
+
+    string category = cleanField(readLine(
+        "New category (Enter to keep current): "));
+    if (!category.empty()) it->category = category;
+
+    string description = cleanField(readLine(
+        "New description (Enter to keep current): "));
+    if (!description.empty()) it->description = description;
+
+    if (readInt("Change amount? (1=Yes, 0=No): ", 0, 1) == 1)
+        it->amount = readAmount("New amount (Rs.): ");
+
+    saveExpenses();
+    cout << "Expense updated successfully!\n";
+}
+
+void deleteExpense() {
+    cout << "\n========== DELETE EXPENSE ==========\n";
+    int id = readInt("Enter expense ID: ", 1,
+                     numeric_limits<int>::max());
+
+    auto it = find_if(expenses.begin(), expenses.end(),
+        [id](const Expense& e) { return e.id == id; });
+
+    if (it == expenses.end()) {
+        cout << "Expense ID not found.\n";
+        return;
+    }
+
+    cout << "Expense: " << it->category
+         << " | Rs. " << fixed << setprecision(2)
+         << it->amount << " | " << it->description << '\n';
+
+    if (readInt("Delete this expense? (1=Yes, 0=No): ", 0, 1) == 1) {
+        expenses.erase(it);
+        saveExpenses();
+        cout << "Expense deleted successfully!\n";
+    } else {
+        cout << "Deletion cancelled.\n";
+    }
+}
+
+void setMonthlyBudget() {
+    cout << "\n========== SET MONTHLY BUDGET ==========\n";
+    string month = readMonth("Month (YYYY-MM): ");
+    double amount = readAmount("Budget (Rs.): ", true);
+
+    budgets[month] = amount;
+    saveBudgets();
+
+    cout << "Budget saved for " << month << ".\n";
+    double spent = totalForMonth(month);
+
+    cout << "Amount spent: Rs. " << fixed << setprecision(2)
+         << spent << '\n';
+    cout << "Remaining budget: Rs. "
+         << amount - spent << '\n';
+
+    if (spent > amount)
+        cout << "Warning: You have exceeded your budget!\n";
+}
+
+void monthlyReport() {
+    cout << "\n========== MONTHLY REPORT ==========\n";
+    string month = readMonth("Month (YYYY-MM): ");
+
+    map<string, double> categoryTotals;
+    double total = 0;
+
+    for (const auto& e : expenses) {
+        if (getMonth(e.date) == month) {
+            categoryTotals[e.category] += e.amount;
+            total += e.amount;
+        }
+    }
+
+    cout << "\nReport for " << month << "\n";
+    cout << "Category-wise spending:\n";
+
+    if (categoryTotals.empty()) {
+        cout << "No expenses recorded for this month.\n";
+    } else {
+        for (const auto& item : categoryTotals) {
+            cout << "  " << left << setw(20) << item.first
+                 << " Rs. " << fixed << setprecision(2)
+                 << item.second << '\n';
+        }
+    }
+
+    cout << "\nTotal spending: Rs. "
+         << fixed << setprecision(2) << total << '\n';
+
+    auto it = budgets.find(month);
+    if (it != budgets.end()) {
+        cout << "Monthly budget: Rs. " << it->second << '\n';
+        cout << "Remaining budget: Rs. "
+             << it->second - total << '\n';
+
+        if (total > it->second)
+            cout << "Warning: Budget exceeded!\n";
+    } else {
+        cout << "No budget set for this month.\n";
+    }
+}
+
+void showMenu() {
+    cout << "\n====================================\n";
+    cout << "     PERSONAL EXPENSES TRACKER\n";
+    cout << "====================================\n";
+    cout << "1. Add Expense\n";
+    cout << "2. View All Expenses\n";
+    cout << "3. Search Expenses\n";
+    cout << "4. Edit Expense\n";
+    cout << "5. Delete Expense\n";
+    cout << "6. Set Monthly Budget\n";
+    cout << "7. Generate Monthly Report\n";
+    cout << "8. Exit\n";
+    cout << "====================================\n";
+}
+
+// ---------- Main program ----------
+
+int main() {
+    loadExpenses();
+    loadBudgets();
+
+    cout << "Welcome to Personal Expenses Tracker!\n";
+
+    bool running = true;
+    while (running) {
+        showMenu();
+        int choice = readInt("Enter your choice: ", 1, 8);
+
+        switch (choice) {
+            case 1: addExpense(); break;
+            case 2: viewExpenses(); break;
+            case 3: searchExpense(); break;
+            case 4: editExpense(); break;
+            case 5: deleteExpense(); break;
+            case 6: setMonthlyBudget(); break;
+            case 7: monthlyReport(); break;
+            case 8:
+                saveExpenses();
+                saveBudgets();
+                cout << "Thank you for using the tracker!\n";
+                running = false;
+                break;
+        }
+    }
+
+    return 0;
+}
+
